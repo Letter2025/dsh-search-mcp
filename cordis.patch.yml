@@ -2,22 +2,29 @@
 # before the profile's own cordis.patch.yml (last write wins per row).
 #
 # Installing this package therefore REPLACES dsh's built-in web search:
-#   - the `web` row's searchProvider switches from the shipped default
-#     (`deepseek-search-api` in 0.2.2-rc.3, `deepseek-official` in earlier
-#     lines) to `search-mcp` (the provider registered by this plugin), and
+#   - the `web` row's searchProvider is pinned to `search-mcp` (the provider
+#     registered by this plugin), and
 #   - the legacy DeepSeek Messages search provider row is disabled.
 # The model-facing `web_search` tool keeps its name and presentation; its
 # execution now goes through the search MCP server(s) configured below or in
 # the web Settings → Plugins → search-mcp section.
 #
-# 0.2.2-rc.3 keeps the DeepSeek Search/Fetch API providers registered through
-# the `web-deepseek-api` row (it has no per-capability switch), so they remain
-# selectable in the new provider menu; this patch does not disable that row.
-# The `web` row below pins `search-mcp`, so the composed default is still MCP
-# search, and `fetchProvider: http` keeps the anonymous fetcher.
+# Since 0.2.2-rc.4 the shared base composes no `web.searchProvider`: dsh-web
+# otherwise picks a search provider per model route (`deepseek-official` on
+# the deepseek-official/deepseek-account routes, `deepseek-search-api`
+# elsewhere and outside a model request). An explicitly configured
+# `searchProvider` applies to every route — the 0.2.2-rc.4 upgrade guide
+# documents that a composition setting it itself sees no change — so the pin
+# below keeps every `web_search` on this plugin's provider.
+#
+# The DeepSeek Search/Fetch API providers stay registered through the
+# `web-deepseek-api` row (it has no per-capability switch), so they remain
+# selectable in the provider menu; this patch does not disable that row. The
+# legacy `web-search-deepseek` row is disabled because this plugin replaces
+# the built-in search. `fetchProvider: http` keeps the anonymous fetcher.
 #
 # Removing this package (dsh plugin --profile web remove @letter2025/dsh-search-mcp)
-# drops this whole layer and restores the built-in search exactly.
+# drops this whole layer and restores the built-in composition.
 #
 # SECURITY: no API keys are committed to this repository. Server keys are
 # supplied at runtime through `apiKeyEnv` — stored in
@@ -39,10 +46,15 @@
 - id: web
   config:
     searchProvider: search-mcp
-    # Whole-row replace: the built-in http fetcher must be restated or the
-    # fetchProvider reset to auto-select (dsh-web row replacement semantics).
+    # Whole-row replace: the base's `fetchProvider: http` must be restated or
+    # the fetcher would reset to auto-select (dsh-web row replacement
+    # semantics). The base composes no searchProvider (0.2.2-rc.4+), so the pin
+    # above is the only search selection this composition states.
     fetchProvider: http
 
+# Legacy DeepSeek Messages (server-side) search: this plugin replaces the
+# built-in search, so its provider is not registered. The rc.4+ automatic
+# route preference never applies because `web.searchProvider` is pinned above.
 - id: web-search-deepseek
   disabled: true
 

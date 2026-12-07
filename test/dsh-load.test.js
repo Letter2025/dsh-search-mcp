@@ -1,6 +1,6 @@
 /**
  * Real-composition smoke: import the published entry point into an actual
- * dsh 0.2.2-rc.3 Cordis app, mount the web seam from `@deepseek-ai/dsh-web`,
+ * dsh 0.2.2-rc.5 Cordis app, mount the web seam from `@deepseek-ai/dsh-web`,
  * and prove this plugin registers its provider into that live registry.
  *
  * Syntax-only checks cannot catch a renamed host API; this test fails with
@@ -8,9 +8,12 @@
  * network: the configured custom server has no tool name, so the provider
  * throws its own deterministic pre-connect error after being selected.
  *
- * The registry assertions follow the rc.3 seam: `listProviders()` lists
+ * The registry assertions follow the rc.3+ seam: `listProviders()` lists
  * `{ id, title?, description? }` entries and each committed registration or
- * disposal emits `web/providers-changed`.
+ * disposal emits `web/providers-changed`. Since 0.2.2-rc.4 an unpinned search
+ * prefers the DeepSeek provider of the model request's route; the second test
+ * contrasts that default with this plugin's explicit `web.searchProvider:
+ * search-mcp` pin (what `cordis.patch.yml` composes).
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,7 +28,19 @@ const pluginConfig = {
   ],
 };
 
-test('plugin loads on dsh 0.2.2-rc.3 and registers its search provider', async () => {
+/** A usable stand-in for a shipped DeepSeek search provider; records its calls. */
+function builtinProvider(id, content, calls) {
+  return {
+    id,
+    available: () => true,
+    search: async () => {
+      calls.push(id);
+      return { sources: [], truncated: false, content };
+    },
+  };
+}
+
+test('plugin loads on dsh 0.2.2-rc.5 and registers its search provider', async () => {
   const ctx = new Context();
   const webFiber = await ctx.plugin(WebRuntime, { searchProvider: 'search-mcp' });
   try {
@@ -58,12 +73,17 @@ test('plugin loads on dsh 0.2.2-rc.3 and registers its search provider', async (
       // `ctx.web.search` resolves the provider through the live registry at call
       // time. A missing registration would surface as a selection error; the
       // provider's own "no MCP tool name" error proves this plugin answered.
-      await assert.rejects(ctx.web.search({ query: 'smoke' }), (err) => {
-        assert.ok(err instanceof WebError);
-        assert.equal(err.code, 'WEB_PROVIDER_ERROR');
-        assert.match(err.message, /no MCP tool name/);
-        return true;
-      });
+      // The rc.5 `llmProvider` field is accepted: the configured pin wins even
+      // on a DeepSeek model route, where an unpinned seam prefers Messages search.
+      await assert.rejects(
+        ctx.web.search({ query: 'smoke', llmProvider: 'deepseek-official' }),
+        (err) => {
+          assert.ok(err instanceof WebError);
+          assert.equal(err.code, 'WEB_PROVIDER_ERROR');
+          assert.match(err.message, /no MCP tool name/);
+          return true;
+        },
+      );
     } finally {
       await pluginFiber.dispose();
     }
@@ -73,5 +93,48 @@ test('plugin loads on dsh 0.2.2-rc.3 and registers its search provider', async (
     assert.equal(changes, 2);
   } finally {
     await webFiber.dispose();
+  }
+});
+
+test('explicit searchProvider pin wins over the rc.5 model-route default', async () => {
+  // Control: with no configured provider, rc.5 routes a DeepSeek model request
+  // to `deepseek-official`, not to this plugin's registered provider.
+  const unpinned = new Context();
+  const unpinnedCalls = [];
+  try {
+    await unpinned.plugin(WebRuntime, {});
+    unpinned.web.registerSearchProvider(builtinProvider('deepseek-official', 'messages', unpinnedCalls));
+    unpinned.web.registerSearchProvider(builtinProvider('deepseek-search-api', 'api', unpinnedCalls));
+    await unpinned.plugin(plugin, pluginConfig);
+
+    const routed = await unpinned.web.search({ query: 'smoke', llmProvider: 'deepseek-official' });
+    assert.equal(routed.content, 'messages');
+    assert.deepEqual(unpinnedCalls, ['deepseek-official']);
+  } finally {
+    await unpinned.fiber.dispose();
+  }
+
+  // The composed pin (`web.searchProvider: search-mcp`) bypasses that default:
+  // the plugin's provider answers even for a DeepSeek model route.
+  const pinned = new Context();
+  const pinnedCalls = [];
+  try {
+    await pinned.plugin(WebRuntime, { searchProvider: 'search-mcp' });
+    pinned.web.registerSearchProvider(builtinProvider('deepseek-official', 'messages', pinnedCalls));
+    pinned.web.registerSearchProvider(builtinProvider('deepseek-search-api', 'api', pinnedCalls));
+    await pinned.plugin(plugin, pluginConfig);
+
+    await assert.rejects(
+      pinned.web.search({ query: 'smoke', llmProvider: 'deepseek-official' }),
+      (err) => {
+        assert.ok(err instanceof WebError);
+        assert.equal(err.code, 'WEB_PROVIDER_ERROR');
+        assert.match(err.message, /no MCP tool name/);
+        return true;
+      },
+    );
+    assert.deepEqual(pinnedCalls, []);
+  } finally {
+    await pinned.fiber.dispose();
   }
 });
