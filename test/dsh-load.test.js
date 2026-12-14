@@ -1,6 +1,6 @@
 /**
  * Real-composition smoke: import the published entry point into an actual
- * dsh 0.2.2-rc.5 Cordis app, mount the web seam from `@deepseek-ai/dsh-web`,
+ * dsh 0.3.0-rc.1 Cordis app, mount the web seam from `@deepseek-ai/dsh-web`,
  * and prove this plugin registers its provider into that live registry.
  *
  * Syntax-only checks cannot catch a renamed host API; this test fails with
@@ -40,7 +40,7 @@ function builtinProvider(id, content, calls) {
   };
 }
 
-test('plugin loads on dsh 0.2.2-rc.5 and registers its search provider', async () => {
+test('plugin loads on dsh 0.3.0-rc.1 and registers its search provider', async () => {
   const ctx = new Context();
   const webFiber = await ctx.plugin(WebRuntime, { searchProvider: 'search-mcp' });
   try {
@@ -96,8 +96,8 @@ test('plugin loads on dsh 0.2.2-rc.5 and registers its search provider', async (
   }
 });
 
-test('explicit searchProvider pin wins over the rc.5 model-route default', async () => {
-  // Control: with no configured provider, rc.5 routes a DeepSeek model request
+test('explicit searchProvider pin wins over the rc.1 model-route default', async () => {
+  // Control: with no configured provider, the seam routes a DeepSeek request
   // to `deepseek-official`, not to this plugin's registered provider.
   const unpinned = new Context();
   const unpinnedCalls = [];
@@ -136,5 +136,40 @@ test('explicit searchProvider pin wins over the rc.5 model-route default', async
     assert.deepEqual(pinnedCalls, []);
   } finally {
     await pinned.fiber.dispose();
+  }
+});
+
+test('the pinned provider answers every chat route and reports ready', async () => {
+  // 0.3.0-rc.1 moved `dsh-tool-web` from "fail at execution" to "each Agent
+  // sees `web_search` only while the selected provider can authenticate"
+  // (packages/web/tool-web/src/readiness.ts:40-53 asks per Agent;
+  // packages/web/web/src/index.ts:220-222 answers through
+  // `provider.ready?.(llmProvider) ?? true`, and index.ts:297-302 keeps a
+  // selection failure answering true). This provider defines no `ready()`, so
+  // the gate must see it as ready on every route; otherwise the pinned
+  // composition would silently hide `web_search` from the model.
+  const ctx = new Context();
+  const builtinCalls = [];
+  try {
+    await ctx.plugin(WebRuntime, { searchProvider: 'search-mcp' });
+    ctx.web.registerSearchProvider(builtinProvider('deepseek-official', 'messages', builtinCalls));
+    ctx.web.registerSearchProvider(builtinProvider('deepseek-search-api', 'api', builtinCalls));
+    await ctx.plugin(plugin, pluginConfig);
+
+    for (const route of ['deepseek-official', 'deepseek-account', 'other-route', undefined]) {
+      assert.equal(await ctx.web.searchReady(route), true, `searchReady(${String(route)})`);
+      await assert.rejects(
+        ctx.web.search({ query: 'smoke', ...route === undefined ? {} : { llmProvider: route } }),
+        (err) => {
+          assert.ok(err instanceof WebError);
+          assert.equal(err.code, 'WEB_PROVIDER_ERROR');
+          assert.match(err.message, /no MCP tool name/);
+          return true;
+        },
+      );
+    }
+    assert.deepEqual(builtinCalls, []);
+  } finally {
+    await ctx.fiber.dispose();
   }
 });
