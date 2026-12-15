@@ -2,9 +2,9 @@
 
 用搜索类 MCP 服务器完整替代 DeepSeek Harness（DSH）内置网页搜索的独立插件。
 
-> 当前兼容基线：DeepSeek Harness `0.2.1-rc.4`、`0.2.2-alpha.2`、`0.2.2-rc.1`、`0.2.2-rc.3`、`0.2.2-rc.5` 与 `0.3.0-rc.1`（同一 peer 范围 `^0.2.1-rc.4 || ^0.2.2-alpha.2 || ^0.2.2-rc.1 || ^0.2.2-rc.3 || ^0.2.2-rc.5 || ^0.3.0-rc.1`；`0.2.1-rc.2` 及更早不再声明支持），Node.js 20 或更高版本。
+> 当前兼容基线：DeepSeek Harness `0.2.1-rc.4`、`0.2.2-alpha.2`、`0.2.2-rc.1`、`0.2.2-rc.3`、`0.2.2-rc.5`、`0.3.0-rc.1` 与 `0.3.0-rc.2`（同一 peer 范围 `^0.2.1-rc.4 || ^0.2.2-alpha.2 || ^0.2.2-rc.1 || ^0.2.2-rc.3 || ^0.2.2-rc.5 || ^0.3.0-rc.1 || ^0.3.0-rc.2`；`0.2.1-rc.2` 及更早不再声明支持），Node.js 20 或更高版本。
 >
-> 本仓库基于 [gxpppp/dsh-search-mcp](https://github.com/gxpppp/dsh-search-mcp) 继续维护，并适配 dsh 0.2.1-rc.4 / 0.2.2-alpha.2 / 0.2.2-rc.1 / 0.2.2-rc.3 / 0.2.2-rc.5 / 0.3.0-rc.1。
+> 本仓库基于 [gxpppp/dsh-search-mcp](https://github.com/gxpppp/dsh-search-mcp) 继续维护，并适配 dsh 0.2.1-rc.4 / 0.2.2-alpha.2 / 0.2.2-rc.1 / 0.2.2-rc.3 / 0.2.2-rc.5 / 0.3.0-rc.1 / 0.3.0-rc.2。
 
 ## 功能
 
@@ -101,14 +101,15 @@ BRAVE_API_KEY: <your-key>
 
 插件在调用 known provider 前会把结果数限制到上游 MCP schema 接受的范围：Tavily 为 5–20，Brave、Perplexity 和 DuckDuckGo 为 1–20；Exa 当前保留插件的 1–50 范围。该限制只影响传给上游的参数，最终返回数量仍会受到插件全局/单服务器限制和实际 agent preset 的 `tool-web.searchMaxResults` 共同约束。
 
-## DSH 0.2.1-rc.4 / 0.2.2-alpha.2 / 0.2.2-rc.1 / 0.2.2-rc.3 / 0.2.2-rc.5 / 0.3.0-rc.1 适配
+## DSH 0.2.1-rc.4 / 0.2.2-alpha.2 / 0.2.2-rc.1 / 0.2.2-rc.3 / 0.2.2-rc.5 / 0.3.0-rc.1 / 0.3.0-rc.2 适配
 
-- 宿主依赖按 peer 声明 `^0.2.1-rc.4 || ^0.2.2-alpha.2 || ^0.2.2-rc.1 || ^0.2.2-rc.3 || ^0.2.2-rc.5 || ^0.3.0-rc.1`（cordis `~4.0.5 || ~4.0.6-alpha.1 || ~4.1.0 || ~4.2.0`、schemastery `^3.18.0 || ~3.18.6-alpha.1 || ~3.19.0 || ~3.20.0`）。cordis 与 schemastery 走独立发版线，不跟随 dsh 版本号；rc.1 / rc.3 / rc.5 宿主使用 cordis 4.1.0 / schemastery 3.19.0，0.3.0-rc.1 宿主使用 cordis 4.2.0 / schemastery 3.20.0。
+- 宿主依赖按 peer 声明 `^0.2.1-rc.4 || ^0.2.2-alpha.2 || ^0.2.2-rc.1 || ^0.2.2-rc.3 || ^0.2.2-rc.5 || ^0.3.0-rc.1 || ^0.3.0-rc.2`（cordis `~4.0.5 || ~4.0.6-alpha.1 || ~4.1.0 || ~4.2.0`、schemastery `^3.18.0 || ~3.18.6-alpha.1 || ~3.19.0 || ~3.20.0`）。cordis 与 schemastery 走独立发版线，不跟随 dsh 版本号；rc.1 / rc.3 / rc.5 宿主使用 cordis 4.1.0 / schemastery 3.19.0，0.3.0-rc.1 与 0.3.0-rc.2 宿主使用 cordis 4.2.0 / schemastery 3.20.0。
 - 0.2.2-rc.1 的 web、credentials、launch-environment 三个宿主包相对 0.2.2-alpha.2 只有版本号变化，插件 API 无改动，因此插件源码无需适配；`test/dsh-load.test.js` 用真实 rc.5 的 cordis/dsh-web 包导入并挂载插件，断言 provider 注册进了 `ctx.web` 注册表——语法检查无法发现宿主 API 改名，这个冒烟可以。
 - 0.2.2-rc.3 的 web 包新增 provider 选择器元数据（`WebSearchProvider.title?` / `description?`）、`ctx.web.listProviders()` 与 `web/providers-changed` 事件；网页搜索与获取设置页按 provider 分别选择（当时默认搜索 provider 为 `deepseek-search-api`；0.2.2-rc.4 起改为按模型路由选择，见下一条）。插件给 provider 补上可选的 `title`/`description`，设置页因此显示可读名称与说明；冒烟测试相应断言 `listProviders()` 列出 `{ id, title, description }`，并断言注册与销毁各触发一次 `web/providers-changed`。credentials/launch-environment 在 rc.3 无破坏性变化（`CredentialInfo` 只新增可选 `masked`；`resolve`/`credentialRef` 不变），`@deepseek-ai/dsh-llm` 的 `HarnessError` 迁到 `@deepseek-ai/dsh-error` 后仍从原路径再导出，`WebError` 用法不变。
 - 0.2.2-rc.4 / rc.5 的 web 变化：共享 base 不再固定 `web.searchProvider`，dsh-web 在未配置 provider 时按模型请求的路由选择搜索 provider——`deepseek-official` / `deepseek-account` 路由用 `deepseek-official`（DeepSeek 服务端 Messages 搜索，无按次费用），其它路由以及不属于模型请求的搜索用 `deepseek-search-api`；设置页的搜索 provider 菜单新增 **Automatic**。`WebSearchRequest` 新增可选 `llmProvider`（由 `dsh-tool-web` 从会话请求上下文填入，仅供 seam 选择使用，provider 可忽略）；`listProviders()`、`web/providers-changed` 与 `WebSearchProvider` 字段均无变化。升级指南明确「composition 自己设置 `web.searchProvider` 时行为不变」，本插件 patch 显式钉住 `search-mcp`，所以路由默认不生效；冒烟测试用两个真实 Context 对比证明：未钉住时 rc.5 会把 DeepSeek 路由的搜索交给 `deepseek-official`，钉住后即使请求带 `llmProvider: 'deepseek-official'` 仍选中 `search-mcp`。credentials/launch-environment 在 rc.5 仍只有版本号变化。
 
 - 0.3.0-rc.1 的 web 包相对 rc.5 只有一处非语义改动：`packages/web/web/src/types.ts` 第 8 行把 `HarnessError` 的导入从 `@deepseek-ai/dsh-llm` 换成 `@deepseek-ai/dsh-error`（`dsh-web` 的 peer 依赖随之从 `dsh-llm` 换成 `dsh-error`），`WebSearchRequest`（`query` / `maxResults?` / `llmProvider?`）、`WebSearchProvider`、`listProviders()`、`web/providers-changed`、`registerSearchProvider()` 与 `searchReady()` 签名全部未变；插件只从 `@deepseek-ai/dsh-web` 取 `WebError`，所以 `lib/` 源码无需改动。破坏性变化在 `@deepseek-ai/dsh-tool-web`：新增的 `src/readiness.ts` 在 `web/providers-changed`、Agent 创建、模型或凭据变化时按 Agent 重新判断，`ctx.web.searchReady(llmProvider)` 为 false 就隐藏 `web_search` / `web_fetch`（rc.5 是执行时才报错）。本插件不实现 `ready()`，seam 按 `provider.ready?.(llmProvider) ?? true` 视为可用，所以默认可见性不变；测试遍历 `deepseek-official`、`deepseek-account`、其它路由与未知路由，断言 `searchReady()` 恒为 true 且请求仍落到本插件。v0.2.3-alpha.1 至 v0.3.0-alpha.1 的升级指南没有 web 搜索相关条目，与这次 diff 一致。MCP 侧插件不依赖 `@deepseek-ai/dsh-mcp-*`，自带 `@modelcontextprotocol/sdk` 1.30.0 客户端，宿主的 `@modelcontextprotocol/client|core` 2.2.0 与本插件互不影响；本插件不注册工具，`tool-registry-roots` 变化也不涉及它。cordis 4.2.0 的 emit 错误隔离与 listener 移除快照只影响事件监听写法，本插件 `lib/` 不注册监听、不调用 `ctx.emit`，`ctx.effect` 继续由 `registerSearchProvider` 承担。
+- 0.3.0-rc.2 的 web、credentials、launch-environment 三个宿主包相对 rc.1 只有版本号变化：`packages/web/web/src/index.ts` 与 `packages/web/web/src/types.ts` 均未改动（web 目录下只有 README 与 package.json 变化，web-deepseek-api 只改了两行注释链接），`WebSearchRequest`、`WebSearchProvider`、`listProviders()`、`web/providers-changed`、`registerSearchProvider()`、`searchReady()` 以及 `@deepseek-ai/dsh-tool-web` 的 `readiness.ts` 全部保持 rc.1 状态，插件 `lib/` 无需改动。rc.2 的 `packages/` 非注释源码改动集中在 cua bundle 迁移、plugin-manager 的 `plugins.item.control` 插槽与 `official-bundles` 调整，以及 `agent-loop` 把 rc.1 对 `agents` 配置的硬失败改为忽略并打印警告；新增 upgrade guide 只有 `v0.3.0-rc.2/cua-native-cleanup`，均不涉及本插件的 web seam。冒烟测试改在真实 0.3.0-rc.2 宿主包上运行。
 - 插件只有宿主半边：dsh 0.1.7 起设置页按插件 Config schema 自动生成表单，`dsh.client`、`./client` 导出与浏览器 bundle 均已删除。
 - 插件行的 profile 配置（bundle patch + profile 覆盖）是唯一配置来源；设置页保存会重载插件实例，`apply` 收到新配置。
 - 密钥字段用 `role('secret')`、引用名用 `role('credential-ref')`；解析顺序为内联 `apiKey` → DSH credentials domain → 启动环境变量。
@@ -151,7 +152,7 @@ npm run check
 npm pack --dry-run
 ```
 
-自动测试（`npm test`，23 个用例）覆盖 0.2.1-rc.4 / 0.2.2-alpha.2 / 0.2.2-rc.1 / 0.2.2-rc.3 / 0.2.2-rc.5 / 0.3.0-rc.1 依赖锁定与宿主 config 解析、known/custom catalog 边界、provider 契约（含 rc.3 选择器元数据）与结果数上限、结果归一化、URL/DNS/pinning 安全策略，以及在真实 0.3.0-rc.1 宿主包上的插件加载、provider 注册/清单冒烟、「显式 searchProvider 钉住 vs 模型路由默认」的对比冒烟，和「钉住后每条路由都 ready、请求都进本插件」的可见性冒烟。
+自动测试（`npm test`，23 个用例）覆盖 0.2.1-rc.4 / 0.2.2-alpha.2 / 0.2.2-rc.1 / 0.2.2-rc.3 / 0.2.2-rc.5 / 0.3.0-rc.1 / 0.3.0-rc.2 依赖锁定与宿主 config 解析、known/custom catalog 边界、provider 契约（含 rc.3 选择器元数据）与结果数上限、结果归一化、URL/DNS/pinning 安全策略，以及在真实 0.3.0-rc.2 宿主包上的插件加载、provider 注册/清单冒烟、「显式 searchProvider 钉住 vs 模型路由默认」的对比冒烟，和「钉住后每条路由都 ready、请求都进本插件」的可见性冒烟。
 
 2026-08-30 的隔离 RC2 Web 冒烟检查确认：插件卡片可加载；默认 Tavily 行不显示链接或高级连接字段；DuckDuckGo 摘要显示“无需密钥”，展开后只有 ID、provider 和结果数；测试草稿已放弃且没有写入 settings。无密钥 DuckDuckGo stdio server 能启动并收到正确的 `duckduckgo_web_search`/`count` 调用，但当次公开搜索被 DuckDuckGo 上游异常流量检测拒绝，因此未取得可用于结果归一化验收的真实来源。
 
