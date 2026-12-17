@@ -9,13 +9,13 @@ const read = (path) => readFile(resolve(root, path), 'utf8');
 
 test('package exports resolve and dependencies follow the dsh 0.3.0 host model', async () => {
   const pkg = JSON.parse(await read('package.json'));
-  assert.equal(pkg.version, '0.3.9');
+  assert.equal(pkg.version, '0.3.10');
   assert.equal(pkg.exports['.'], './lib/index.js');
   assert.equal(pkg.exports['./client'], undefined);
   assert.equal(pkg.engines.node, '>=20');
 
   // Host-provided packages are peers covering dsh 0.2.1-rc.4, 0.2.2-alpha.2,
-  // 0.2.2-rc.1, 0.2.2-rc.3, 0.2.2-rc.5, 0.3.0-rc.1, 0.3.0-rc.2, and 0.3.0-rc.3; runtime-only protocol
+  // 0.2.2-rc.1, 0.2.2-rc.3, 0.2.2-rc.5, 0.3.0-rc.1, 0.3.0-rc.2, 0.3.0-rc.3, and 0.3.0-rc.4; runtime-only protocol
   // dependencies stay in `dependencies`.
   for (const name of [
     '@deepseek-ai/dsh-credentials',
@@ -25,12 +25,12 @@ test('package exports resolve and dependencies follow the dsh 0.3.0 host model',
     assert.equal(pkg.dependencies[name], undefined);
     assert.equal(
       pkg.peerDependencies[name],
-      '^0.2.1-rc.4 || ^0.2.2-alpha.2 || ^0.2.2-rc.1 || ^0.2.2-rc.3 || ^0.2.2-rc.5 || ^0.3.0-rc.1 || ^0.3.0-rc.2 || ^0.3.0-rc.3',
+      '^0.2.1-rc.4 || ^0.2.2-alpha.2 || ^0.2.2-rc.1 || ^0.2.2-rc.3 || ^0.2.2-rc.5 || ^0.3.0-rc.1 || ^0.3.0-rc.2 || ^0.3.0-rc.3 || ^0.3.0-rc.4',
     );
   }
   // cordis/schemastery follow their own release lines; 0.3.0-rc.1 and rc.2 ship
-  // cordis 4.2.0 and schemastery 3.20.0, rc.3 ships cordis 4.2.1 and
-  // schemastery 3.20.1, and the earlier lines stay in the peer range.
+  // cordis 4.2.0 and schemastery 3.20.0, rc.3 and rc.4 ship cordis 4.2.1
+  // and schemastery 3.20.1, and the earlier lines stay in the peer range.
   assert.match(pkg.peerDependencies['@deepseek-ai/cordis'], /~4\.1\.0/);
   assert.match(pkg.peerDependencies['@deepseek-ai/cordis'], /~4\.2\.0/);
   assert.match(pkg.peerDependencies['@deepseek-ai/schemastery'], /~3\.19\.0/);
@@ -44,7 +44,7 @@ test('package exports resolve and dependencies follow the dsh 0.3.0 host model',
     '@deepseek-ai/dsh-llm',
     '@deepseek-ai/dsh-web',
   ]) {
-    assert.equal(pkg.devDependencies[name], '0.3.0-rc.3');
+    assert.equal(pkg.devDependencies[name], '0.3.0-rc.4');
   }
   assert.equal(pkg.dependencies.undici, '6.28.0');
   assert.equal(pkg.dependencies['ipaddr.js'], '2.5.0');
