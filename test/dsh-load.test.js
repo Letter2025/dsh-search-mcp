@@ -1,6 +1,6 @@
 /**
  * Real-composition smoke: import the published entry point into an actual
- * dsh 0.3.0-rc.2 Cordis app, mount the web seam from `@deepseek-ai/dsh-web`,
+ * dsh 0.3.0-rc.3 Cordis app, mount the web seam from `@deepseek-ai/dsh-web`,
  * and prove this plugin registers its provider into that live registry.
  *
  * Syntax-only checks cannot catch a renamed host API; this test fails with
@@ -40,7 +40,7 @@ function builtinProvider(id, content, calls) {
   };
 }
 
-test('plugin loads on dsh 0.3.0-rc.2 and registers its search provider', async () => {
+test('plugin loads on dsh 0.3.0-rc.3 and registers its search provider', async () => {
   const ctx = new Context();
   const webFiber = await ctx.plugin(WebRuntime, { searchProvider: 'search-mcp' });
   try {
